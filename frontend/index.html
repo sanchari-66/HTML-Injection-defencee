@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>HTML Injection Demo — Feed</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">HTML Injection Demo</div>
+    <nav>
+      <a href="/index.html">Feed</a>
+      <a href="/post.html">New Post</a>
+      <a href="/profile.html">Profile</a>
+      <a href="/login.html" id="authLink">Login</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="mode">
+      <h3>Mode: <span id="modeLabel">...</span></h3>
+      <button id="toggleModeBtn">Toggle Safe/Unsafe</button>
+      <p class="hint">
+        Unsafe mode will render raw HTML in posts/replies. Try posting:
+        <code>&lt;h1 style="color:red"&gt;B00M&lt;/h1&gt; &lt;script&gt;alert('xss')&lt;/script&gt;</code>
+      </p>
+    </section>
+
+    <section>
+      <h2>Recent Posts</h2>
+      <div id="feed"></div>
+    </section>
+  </main>
+
+  <script>
+    async function getJSON(url, opts={}) {
+      const r = await fetch(url, { credentials: 'include', ...opts });
+      return r.json();
+    }
+
+    async function refreshMode() {
+      const { safe } = await getJSON('/api/mode');
+      document.getElementById('modeLabel').textContent = safe ? 'SAFE (escaped)' : 'UNSAFE (raw)';
+    }
+
+    async function toggleMode() {
+      const { safe } = await getJSON('/api/mode');
+      const r = await fetch('/api/mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ safe: !safe })
+      });
+      await refreshMode();
+      await loadFeed();
+    }
+
+    async function loadMe() {
+      const { user } = await getJSON('/api/auth/me');
+      document.getElementById('authLink').textContent = user ? 'Logout' : 'Login';
+      if (user) {
+        document.getElementById('authLink').href = '#';
+        document.getElementById('authLink').onclick = async () => {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+          location.reload();
+        };
+      }
+    }
+
+    function renderContent(container, htmlString, safeMode) {
+      // In UNSAFE mode we demonstrate the risk by assigning innerHTML
+      if (safeMode) {
+        container.textContent = htmlString; // safe display
+      } else {
+        container.innerHTML = htmlString;   // DANGEROUS (for demo)
+      }
+    }
+
+    async function loadFeed() {
+      const mode = await getJSON('/api/mode');
+      const safeMode = mode.safe;
+
+      const posts = await getJSON('/api/posts');
+      const feed = document.getElementById('feed');
+      feed.innerHTML = '';
+
+      posts.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.className = 'post-header';
+        header.innerHTML = `
+          <img class="avatar" src="${(p.author && p.author.profilePic) || '/avatar.png'}" onerror="this.src='/avatar.png'">
+          <div>
+            <div class="author">${(p.author && p.author.name) || 'Unknown'}</div>
+            <div class="date">${new Date(p.createdAt).toLocaleString()}</div>
+          </div>
+        `;
+
+        const content = document.createElement('div');
+        content.className = 'post-content';
+        renderContent(content, p.content, safeMode);
+
+        const replies = document.createElement('div');
+        replies.className = 'replies';
+
+        (p.replies || []).forEach(r => {
+          const row = document.createElement('div');
+          row.className = 'reply';
+          row.innerHTML = `
+            <img class="avatar small" src="${(r.author && r.author.profilePic) || '/avatar.png'}" onerror="this.src='/avatar.png'">
+            <div>
+              <div class="author">${(r.author && r.author.name) || 'Unknown'}</div>
+              <div class="date">${new Date(r.createdAt).toLocaleString()}</div>
+              <div class="reply-content"></div>
+            </div>
+          `;
+          renderContent(row.querySelector('.reply-content'), r.content, safeMode);
+          replies.appendChild(row);
+        });
+
+        const replyForm = document.createElement('form');
+        replyForm.className = 'reply-form';
+        replyForm.innerHTML = `
+          <input name="content" placeholder="Write a reply..." required>
+          <button>Reply</button>
+        `;
+        replyForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(replyForm);
+          const content = fd.get('content');
+          const r = await fetch('/api/posts/' + p.id + '/replies', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ content })
+          });
+          if (r.ok) {
+            await loadFeed();
+          } else {
+            alert('Login required to reply.');
+          }
+        };
+
+        card.appendChild(header);
+        card.appendChild(content);
+        card.appendChild(replies);
+        card.appendChild(replyForm);
+
+        feed.appendChild(card);
+      });
+    }
+
+    document.getElementById('toggleModeBtn').onclick = toggleMode;
+
+    (async function init() {
+      await refreshMode();
+      await loadMe();
+      await loadFeed();
+    })();
+  </script>
+  
+</body>
+</html>

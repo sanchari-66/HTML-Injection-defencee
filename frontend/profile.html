@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Profile — HTML Injection Demo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">HTML Injection Demo</div>
+    <nav>
+      <a href="/index.html">Feed</a>
+      <a href="/post.html">New Post</a>
+      <a href="/login.html">Login</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h2>Your Profile</h2>
+      <div id="meBox">Loading...</div>
+      <form id="profileForm" enctype="multipart/form-data" style="display:none">
+        <input name="name" placeholder="Name">
+        <input name="phone" placeholder="Phone (optional)">
+        <input name="instagram" placeholder="Instagram URL (optional)">
+        <label>Change Profile Picture
+          <input type="file" name="profilePic" accept="image/*">
+        </label>
+        <button>Save</button>
+      </form>
+      <div id="msg" class="msg"></div>
+    </div>
+  </main>
+
+  <script>
+    async function me() {
+      const r = await fetch('/api/auth/me', { credentials: 'include' });
+      return r.json();
+    }
+    (async function init() {
+      const { user } = await me();
+      const box = document.getElementById('meBox');
+      const form = document.getElementById('profileForm');
+      if (!user) {
+        box.textContent = 'Not logged in.';
+        return;
+      }
+      box.innerHTML = `
+        <div class="me">
+          <img class="avatar" src="${user.profilePic || '/avatar.png'}" onerror="this.src='/avatar.png'">
+          <div>
+            <div><b>${user.name}</b></div>
+            <div>${user.email}</div>
+            <div>${user.phone || ''}</div>
+            <div>${user.instagram ? `<a target="_blank" href="${user.instagram}">${user.instagram}</a>` : ''}</div>
+          </div>
+        </div>
+      `;
+      form.style.display = 'block';
+      form.name.value = user.name;
+      form.phone.value = user.phone || '';
+      form.instagram.value = user.instagram || '';
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const r = await fetch('/api/profile', {
+          method: 'POST',
+          credentials: 'include',
+          body: fd
+        });
+        const data = await r.json();
+        if (r.ok) {
+          location.reload();
+        } else {
+          document.getElementById('msg').textContent = data.error || 'Error';
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

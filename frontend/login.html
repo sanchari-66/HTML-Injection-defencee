@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login — HTML Injection Demo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">HTML Injection Demo</div>
+    <nav>
+      <a href="/index.html">Feed</a>
+      <a href="/post.html">New Post</a>
+      <a href="/profile.html">Profile</a>
+      <a href="/register.html">Register</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card narrow">
+      <h2>Login</h2>
+      <form id="loginForm">
+        <input name="email" type="email" placeholder="Email" required>
+        <input name="password" type="password" placeholder="Password" required>
+        <button>Login</button>
+      </form>
+      <div id="msg" class="msg"></div>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+
+      const res = await fetch('/api/auth/login', { // ✅ relative path
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body)
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        location.href = '/index.html';
+      } else {
+        document.getElementById('msg').textContent = data.error || 'Error';
+      }
+    };
+  </script>
+</body>
+</html>
+
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login — HTML Injection Demo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">HTML Injection Demo</div>
+    <nav>
+      <a href="/index.html">Feed</a>
+      <a href="/post.html">New Post</a>
+      <a href="/profile.html">Profile</a>
+      <a href="/register.html">Register</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card narrow">
+      <h2>Login</h2>
+      <form id="loginForm">
+        <input name="email" type="email" placeholder="Email" required>
+        <input name="password" type="password" placeholder="Password" required>
+        <button>Login</button>
+      </form>
+      <div id="msg" class="msg"></div>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      const r = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body)
+      });
+      const data = await r.json();
+      if (r.ok) {
+        location.href = '/index.html';
+      } else {
+        document.getElementById('msg').textContent = data.error || 'Error';
+      }
+    };
+  </script>
+</body>
+</html> -->
